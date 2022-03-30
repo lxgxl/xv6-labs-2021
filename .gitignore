@@ -24,3 +24,5 @@ ph
 barrier
 
 compile_commands.json
+.cache/
+.vscode/
