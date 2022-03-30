@@ -19,18 +19,8 @@ int main(int argc, char *argv[])
 
     pipe(pcur);
 
-    child_pid = fork();
-    if (child_pid > 0) {
-        printf("prime %d\n", 2);
-        for (i = 3; i <= N; ++i) {
-            if (i % 2) {
-                write(pcur[1], &i, 4);
-            }
-        }
-        close(pcur[0]);
-        close(pcur[1]);
-        wait(&status);  // wait child exit
-        goto __exit;
+    for (i = 2; i <= N; ++i) {
+        write(pcur[1], &i, 4);
     }
 
     /*children/grandchildren..*/
@@ -39,7 +29,7 @@ int main(int argc, char *argv[])
         memcpy(pprev, pcur, sizeof(pprev));
         close(pprev[1]);  // NOTE: it must be closed before read, otherwise read will not receive EOF
         if (read(pprev[0], &first_num, 4) == 0) {
-            // the last process
+            // if read EOF, it is the last process
             close(pprev[0]);
             goto __exit;
         }
@@ -47,8 +37,8 @@ int main(int argc, char *argv[])
         pipe(pcur);
         child_pid = fork();
         if (child_pid > 0) {
+            close(pcur[0]);
             while (1) {
-                close(pcur[0]);
                 if (read(pprev[0], &i, 4) == 0) {
                     close(pcur[1]);
                     close(pprev[0]);
