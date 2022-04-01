@@ -35,8 +35,10 @@ int xargs(int argc, char **argv)
     while (read_line(0, line, MAX_ARG_LEN)) {
         cmd_arg[argc - 1] = line;
         if (fork() == 0) {
+            // NOTE: exec() will take over control, and will not return if it succeed
             exec(cmd_arg[0], cmd_arg);
-            exit(0);
+            fprintf(2, "exec error\n");
+            exit(1);
         }
         wait(0);
     }
