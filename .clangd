@@ -1,0 +1,26 @@
+---
+Diagnostics:
+  Suppress:
+    [
+      cppcoreguidelines-avoid-non-const-global-variables,
+      cppcoreguidelines-pro-type-vararg,
+      cppcoreguidelines-pro-bounds-pointer-arithmetic,
+      bugprone-implicit-widening-of-multiplication-result,
+      bugprone-easily-swappable-parameters,
+      bugprone-reserved-identifier,
+      readability-isolate-declaration,
+      readability-implicit-bool-conversion,
+      cert-err34-c,
+      cert-dcl37-c,
+      cert-dcl51-cpp,
+      misc-no-recursion,
+      misc-non-private-member-variables-in-classes,
+      hicpp-vararg,
+      google-build-using-namespace,
+      concurrency-mt-unsafe,
+      android-cloexec-open,
+    ]
+  ClangTidy:
+    Remove:
+      [
+      ]

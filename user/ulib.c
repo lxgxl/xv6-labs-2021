@@ -22,6 +22,14 @@ strcmp(const char *p, const char *q)
   return (uchar)*p - (uchar)*q;
 }
 
+int strncmp(const char *p, const char *q, int n)
+{
+    while (*p && *p == *q && n > 0) {
+        p++, q++, n--;
+    }
+    return n > 0 ? (uchar)*p - (uchar)*q : 0;
+}
+
 uint
 strlen(const char *s)
 {
