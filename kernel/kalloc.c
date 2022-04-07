@@ -21,6 +21,7 @@ struct run {
 struct {
   struct spinlock lock;
   struct run *freelist;
+  int freepage_cnt;
 } kmem;
 
 void
@@ -59,6 +60,7 @@ kfree(void *pa)
   acquire(&kmem.lock);
   r->next = kmem.freelist;
   kmem.freelist = r;
+  kmem.freepage_cnt++;
   release(&kmem.lock);
 }
 
@@ -76,7 +78,15 @@ kalloc(void)
     kmem.freelist = r->next;
   release(&kmem.lock);
 
-  if(r)
+  if(r){
     memset((char*)r, 5, PGSIZE); // fill with junk
+    kmem.freepage_cnt--;
+  }
   return (void*)r;
+}
+
+uint64
+freemem_info(void)
+{
+  return kmem.freepage_cnt * PGSIZE;
 }

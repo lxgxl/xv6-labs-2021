@@ -15,6 +15,8 @@ struct proc *initproc;
 int nextpid = 1;
 struct spinlock pid_lock;
 
+uint64 alloced_proc = 0;
+
 extern void forkret(void);
 static void freeproc(struct proc *p);
 
@@ -119,6 +121,7 @@ allocproc(void)
 found:
   p->pid = allocpid();
   p->state = USED;
+  alloced_proc++;
 
   // Allocate a trapframe page.
   if((p->trapframe = (struct trapframe *)kalloc()) == 0){
@@ -164,6 +167,13 @@ freeproc(struct proc *p)
   p->killed = 0;
   p->xstate = 0;
   p->state = UNUSED;
+  alloced_proc--;
+}
+
+uint64
+get_unusedproc(void)
+{
+  return alloced_proc;
 }
 
 // Create a user page table for a given process,

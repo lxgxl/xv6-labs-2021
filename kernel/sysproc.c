@@ -1,3 +1,4 @@
+#include "sysinfo.h"
 #include "types.h"
 #include "riscv.h"
 #include "defs.h"
@@ -100,7 +101,25 @@ uint64
 sys_trace(void)
 {
   int mask = 0;
+
   argint(0, &mask);
   myproc()->tmask = mask;
+  return 0;
+}
+
+uint64
+sys_sysinfo(void)
+{
+  uint64 addr = 0;
+  struct sysinfo info;
+
+  info.freemem = freemem_info();
+  info.nproc = get_unusedproc();
+
+  argaddr(0, &addr);
+  if(copyout(myproc()->pagetable, addr, (char *)&info, sizeof(info)) < 0){
+    return -1;
+  }
+
   return 0;
 }
