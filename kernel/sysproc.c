@@ -80,7 +80,33 @@ sys_sleep(void)
 int
 sys_pgaccess(void)
 {
-  // lab pgtbl: your code here.
+  uint64 va_start = 0, uvaddr = 0;
+  int npage = 0, res = 0, i = 0;
+  pte_t *pte = 0;
+
+  if(argaddr(0, &va_start) < 0){
+    return -1;
+  }
+  if(argint(1, &npage) < 0){
+    return -1;
+  }
+  if(argaddr(2, &uvaddr) < 0){
+    return -1;
+  }
+
+  va_start = PGROUNDDOWN(va_start);
+  for (i = 0; i < sizeof(res) * 8 && i < npage; ++i, va_start += PGSIZE) {
+    pte = walk(myproc()->pagetable, va_start, 0);
+    if (pte && (*pte & PTE_V) && (*pte & PTE_U)) {
+      if (*pte & PTE_A) {
+        *pte &= ~PTE_A;
+        res |= 1 << i;
+      }
+    }
+  }
+
+  copyout(myproc()->pagetable, uvaddr, (char *)&res, sizeof(res));
+
   return 0;
 }
 #endif
