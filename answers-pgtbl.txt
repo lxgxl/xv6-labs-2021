@@ -1,0 +1,44 @@
+<Speed up system calls>
+fstat and uptime.
+map proc->ofile to USYSCALL page;
+map the 'ticks' which is global variable in kernel space to USYSCALL page.
+
+<Print a page table>
+Section Headers:
+  [Nr] Name              Type            Address          Off    Size   ES Flg Lk Inf Al
+  [ 0]                   NULL            0000000000000000 000000 000000 00      0   0  0
+  [ 1] .text             PROGBITS        0000000000000000 0000b0 0008a2 00 WAX  0   0  2
+  [ 2] .rodata           PROGBITS        00000000000008a8 000958 0000e9 00   A  0   0  8
+  [ 3] .data             PROGBITS        0000000000000998 000a48 000010 00  WA  0   0  8
+  [ 4] .sbss             NOBITS          00000000000009a8 000a58 000008 00  WA  0   0  8
+  [ 5] .bss              NOBITS          00000000000009b0 000a58 000010 00  WA  0   0  8
+  [ 6] .comment          PROGBITS        0000000000000000 000a58 000012 01  MS  0   0  1
+  [ 7] .debug_aranges    PROGBITS        0000000000000000 000a70 0000f0 00      0   0 16
+
+Program Headers:
+  Type           Offset   VirtAddr           PhysAddr           FileSiz  MemSiz   Flg Align
+  LOAD           0x0000b0 0x0000000000000000 0x0000000000000000 0x0009a8 0x0009c0 RWE 0x8
+  GNU_STACK      0x000000 0x0000000000000000 0x0000000000000000 0x000000 0x000000 RW  0x10
+
+ Section to Segment mapping:
+  Segment Sections...
+   00     .text .rodata .data .sbss .bss
+   01
+
+page table 0x0000000087f6e000
+ ..0: pte 0x0000000021fda801 pa 0x0000000087f6a000
+ .. ..0: pte 0x0000000021fda401 pa 0x0000000087f69000
+ .. .. ..0: pte 0x0000000021fdac1f pa 0x0000000087f6b000
+ .. .. ..1: pte 0x0000000021fda00f pa 0x0000000087f68000
+ .. .. ..2: pte 0x0000000021fd9c1f pa 0x0000000087f67000
+ ..255: pte 0x0000000021fdb401 pa 0x0000000087f6d000
+ .. ..511: pte 0x0000000021fdb001 pa 0x0000000087f6c000
+ .. .. ..509: pte 0x0000000021fdd813 pa 0x0000000087f76000
+ .. .. ..510: pte 0x0000000021fddc07 pa 0x0000000087f77000
+ .. .. ..511: pte 0x0000000020001c0b pa 0x0000000080007000
+
+By reading exec() function and the program header table of _init, we can know:
+the page 0 contains .text .rodata .data .sbss .bss sections;
+the page 2 contains user stack;
+When running in user mode, the process is not allowed to read/write the memory mapped by page 1;
+The third to last page contains USYSCALL which defined at lab 'Speed up system calls'.
