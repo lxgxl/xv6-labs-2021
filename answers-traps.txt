@@ -1,0 +1,19 @@
+The RISC-V calling convention passes arguments in registers when possible.
+Up to eight integer registers, a0—a7, and up to eight floating-point registers,
+fa0—fa7, are used for this purpose.
+So 13 is hold by a2.
+
+The call to function f and g is inlined by compiler, and it is at address 0x26.
+
+The function printf is located at address 0x628.
+
+The value in the ra is 0x30, which is the address of 'auipc ra, 0x0' instruction.
+
+HE110 World
+If big-endian we need to set i to 0x726c6400.
+Don't need change 57616.
+
+y=1
+Because compiler has list of variable arguments to be an array of uint64,
+here the first argment is 3. The address which is mistaken for the second argment
+is actually the (fp + 16) in printf() and it is $a2 in main().
