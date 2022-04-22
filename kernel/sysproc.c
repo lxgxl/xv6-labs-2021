@@ -48,9 +48,9 @@ sys_sbrk(void)
   if(argint(0, &n) < 0)
     return -1;
   addr = p->sz;
-  p->sz += n;
-  // if(growproc(n) < 0)
-  //   return -1;
+  // p->sz += n;
+  if(growproc(n) < 0)
+    return -1;
   return addr;
 }
 
@@ -97,4 +97,45 @@ sys_uptime(void)
   xticks = ticks;
   release(&tickslock);
   return xticks;
+}
+
+uint64
+sys_sigalarm(void)
+{
+  struct proc *p = myproc();
+  uint xticks = 0;
+
+  if (argint(0, &p->alarminterval) < 0) {
+    return -1;
+  }
+  if (argaddr(1, (uint64 *)&p->alarmfn) < 0) {
+    return -1;
+  }
+
+  acquire(&tickslock);
+  xticks = ticks;
+  release(&tickslock);
+
+  // initial the first tick calling alarm
+  p->alarm_nexttick = xticks + p->alarminterval;
+
+  return 0;
+}
+
+uint64
+sys_sigreturn(void)
+{
+  struct proc *p = myproc();
+  uint xticks = 0;
+
+  acquire(&tickslock);
+  xticks = ticks;
+  release(&tickslock);
+
+  // restore trapframe so that user program can continue executing
+  *p->trapframe = p->alarmret;
+  // reset the next tick calling alarm. before sigreturn it should be -1
+  p->alarm_nexttick = xticks + p->alarminterval;
+
+  return 0;
 }

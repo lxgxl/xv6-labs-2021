@@ -37,6 +37,7 @@ void
 usertrap(void)
 {
   int which_dev = 0;
+  int cur_tick = 0;
 
   if((r_sstatus() & SSTATUS_SPP) != 0)
     panic("usertrap: not from user mode");
@@ -67,21 +68,36 @@ usertrap(void)
     syscall();
   } else if((which_dev = devintr()) != 0){
     // ok
-  } else if (r_scause() == 15) {
-    uint64 va = r_stval();
-    uint64 ka = 0;
-    printf("page fault %p\n", va);
-    ka = (uint64) kalloc();
-    if (ka == 0) {
-      p->killed = 1;
-    } else {
-      memset((void *)ka, 0, PGSIZE);
-      va = PGROUNDDOWN(va);
-      if (mappages(p->pagetable, va, PGSIZE, ka, PTE_U | PTE_R | PTE_W) < 0) {
-        kfree((void *)ka);
-        p->killed = 1;
+    // do alarm func if it is timer interrupt
+    if (which_dev == 2) {
+      // make sure alarm has been enabled; and the last alarm function has finished
+      if (p->alarminterval != 0 && p->alarm_nexttick >= 0) {
+        acquire(&tickslock);
+        cur_tick = ticks;
+        release(&tickslock);
+        if (p->alarm_nexttick <= cur_tick){
+          p->alarm_nexttick = -1;  // disable alarm until this alarm finish
+          p->alarmret = *p->trapframe;  // store the trapframe which will be used in sigreturn
+          p->trapframe->epc = (uint64)p->alarmfn;  // set trap return to alarmfn
+        }
       }
     }
+  // } else if (r_scause() == 15 && r_stval() < p->sz) {
+  //   // lazy allocation
+  //   uint64 va = r_stval();
+  //   uint64 ka = 0;
+  //   printf("page fault %p\n", va);
+  //   ka = (uint64) kalloc();
+  //   if (ka == 0) {
+  //     p->killed = 1;
+  //   } else {
+  //     memset((void *)ka, 0, PGSIZE);
+  //     va = PGROUNDDOWN(va);
+  //     if (mappages(p->pagetable, va, PGSIZE, ka, PTE_U | PTE_R | PTE_W) < 0) {
+  //       kfree((void *)ka);
+  //       p->killed = 1;
+  //     }
+  //   }
   } else {
     printf("usertrap(): unexpected scause %p pid=%d\n", r_scause(), p->pid);
     printf("            sepc=%p stval=%p\n", r_sepc(), r_stval());
