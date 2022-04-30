@@ -300,31 +300,77 @@ uvmfree(pagetable_t pagetable, uint64 sz)
 int
 uvmcopy(pagetable_t old, pagetable_t new, uint64 sz)
 {
-  pte_t *pte;
-  uint64 pa, i;
+  pte_t *opte, *npte;
+  uint64 i;
   uint flags;
-  char *mem;
 
   for(i = 0; i < sz; i += PGSIZE){
-    if((pte = walk(old, i, 0)) == 0)
+    if((opte = walk(old, i, 0)) == 0)
       panic("uvmcopy: pte should exist");
-    if((*pte & PTE_V) == 0)
+    if((*opte & PTE_V) == 0)
       panic("uvmcopy: page not present");
-    pa = PTE2PA(*pte);
-    flags = PTE_FLAGS(*pte);
-    if((mem = kalloc()) == 0)
-      goto err;
-    memmove(mem, (char*)pa, PGSIZE);
-    if(mappages(new, i, PGSIZE, (uint64)mem, flags) != 0){
-      kfree(mem);
+    flags = PTE_FLAGS(*opte);
+    // Only the mapping is required in COW fork()
+    if(mappages(new, i, PGSIZE, PTE2PA(*opte), flags) != 0){
       goto err;
     }
+    npte = walk(new, i, 0);
+    // unset write permission for COW
+    // and set COW bit
+    if (*opte & PTE_W) {
+      *opte = (*opte & ~PTE_W) | PTE_C;
+      *npte = (*npte & ~PTE_W) | PTE_C;
+    }
+    inc_pgref((void *)PTE2PA(*opte), 1);
   }
   return 0;
 
  err:
   uvmunmap(new, 0, i / PGSIZE, 1);
   return -1;
+}
+
+int iscow(pagetable_t pagetable, uint64 va)
+{
+  pte_t *pte = 0;
+
+  if(va >= MAXVA)
+    return 0;
+  if ((pte = walk(pagetable, va, 0)) == 0)
+    return 0;
+  if ((*pte & PTE_V) == 0)
+    return 0;
+
+  return *pte & PTE_C;
+}
+
+/**
+ * @brief we can only change PTE of current process.
+ * Other processes' pointers to this address cannot be modified here.
+ * @param pagetable page table of current process
+ * @param va 
+ * @return int 
+ */
+int cow_pgfault_handler(pagetable_t pagetable, uint64 va)
+{
+  pte_t *pte = walk(pagetable, va, 0);
+  uint64 opa = PTE2PA(*pte), npa = 0;
+
+  lock_pgref((void *)opa);
+  if (get_pgref((void *)opa, 0) == 1) {
+    *pte |= PTE_W;
+    unlock_pgref((void *)opa);
+    return 0;
+  }
+  if((npa = (uint64)kalloc()) == 0){
+    unlock_pgref((void *)opa);
+    return -1;
+  }
+  dec_pgref((void *)opa, 0);
+  *pte = PA2PTE(npa) | PTE_FLAGS(*pte) | PTE_W;
+  memmove((void *)npa, (void *)opa, PGSIZE);
+  unlock_pgref((void *)opa);
+  return 0;
 }
 
 // mark a PTE invalid for user access.
@@ -350,12 +396,16 @@ copyout(pagetable_t pagetable, uint64 dstva, char *src, uint64 len)
 
   while(len > 0){
     va0 = PGROUNDDOWN(dstva);
-    pa0 = walkaddr(pagetable, va0);
-    if(pa0 == 0)
+    if (walkaddr(pagetable, va0) == 0)
       return -1;
     n = PGSIZE - (dstva - va0);
     if(n > len)
       n = len;
+    if (cow_pgfault_handler(pagetable, dstva) < 0)
+      return -1;
+    // we must re-walk here because the last level PTE may point to
+    // another physical page after duplicate COW page.
+    pa0 = walkaddr(pagetable, va0);
     memmove((void *)(pa0 + (dstva - va0)), src, n);
 
     len -= n;
