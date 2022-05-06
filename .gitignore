@@ -22,3 +22,10 @@ xv6.out*
 submissions/
 ph
 barrier
+
+.cache
+.vscode
+.clangd
+compile_commands.json
+.clang-format
+initial.tmp
