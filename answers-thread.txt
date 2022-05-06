@@ -1,0 +1,8 @@
+There are 2 steps when inserting an item to hashtbl:
+1. create item
+2. let item.next point to table[i]
+3. update table[i], make it point to the new item which is the new head
+
+When 2 threads are executing the above steps without a lock,
+all of them are likely to be between 2 and 3. At this point, the list will become a DGA,
+and we can only access one path of it by table[i].

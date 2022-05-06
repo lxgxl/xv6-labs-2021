@@ -30,7 +30,20 @@ barrier()
   // Block until all threads have called barrier() and
   // then increment bstate.round.
   //
-  
+
+  int ori_rnd = 0;
+  pthread_mutex_lock(&bstate.barrier_mutex);
+  ori_rnd = bstate.round;
+  bstate.nthread++;
+  if (bstate.nthread == nthread) {
+    bstate.round++;  // only the last thread will increase round
+    bstate.nthread = 0;
+  }
+  // it means that all thread has reached here when bstate.round==ori_rnd+1
+  while (ori_rnd + 1 != bstate.round)
+    pthread_cond_wait(&bstate.barrier_cond, &bstate.barrier_mutex);
+  pthread_cond_broadcast(&bstate.barrier_cond);
+  pthread_mutex_unlock(&bstate.barrier_mutex);
 }
 
 static void *
